@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import __version__, combine, hydrology, normalise, synthetic, terrain, validate
+from . import __version__, combine, hydrology, normalise, synthetic, terrain, uncertainty, validate
 from .evidence import Ledger, ReproLevel, write_report
 from .exclusions import ExclusionRegister
 from .manifest import build_manifest, write_manifest
@@ -25,7 +25,8 @@ def run_demo(seed, out, register=None):
     out.mkdir(parents=True, exist_ok=True)
     config = {"seed": seed, "nrows": 64, "ncols": 64, "n_deposits": 15,
               "weights": list(WEIGHTS), "gamma": 0.8, "n_draws": 999,
-              "stream_threshold": 40.0, "woe_percentile": 0.75}
+              "stream_threshold": 40.0, "woe_percentile": 0.75,
+              "block": 8, "cv_folds": 5}
 
     basin = synthetic.generate(seed=seed, nrows=config["nrows"], ncols=config["ncols"],
                                n_deposits=config["n_deposits"],
@@ -52,22 +53,35 @@ def run_demo(seed, out, register=None):
     perm = {k: validate.permutation_test(f, pts, config["n_draws"], seed=seed)
             for k, f in (("weighted", fav_w), ("percentile", fav_p), ("gamma", fav_g))}
     q, _ = validate.bh_fdr([perm[k]["p_value"] for k in perm])
+    block_perm = {k: validate.block_permutation_test(f, pts, config["block"],
+                                                     config["n_draws"], seed=seed)
+                  for k, f in (("weighted", fav_w), ("percentile", fav_p), ("gamma", fav_g))}
     binary = [normalise.percentile_rank(a) >= config["woe_percentile"] for a in ev]
     loo = validate.leave_one_out(binary, pts, basin.grid.shape)
+    scv = validate.spatial_cv(binary, pts, basin.grid.shape, k=config["cv_folds"],
+                              block=config["block"], seed=seed)
     curve = validate.success_rate_curve(fav_w, pts)
     truth_curve = validate.success_rate_curve(basin.truth, pts)
     _, stab = validate.weight_stability(ev, WEIGHTS, n=10, seed=seed)
+    unc = uncertainty.monte_carlo_favourability(ev, WEIGHTS, n=100, seed=seed)
 
     metrics = {}
     for (k, v), qi in zip(perm.items(), q):
         metrics[f"perm_p_{k}"] = v["p_value"]
         metrics[f"fdr_q_{k}"] = float(qi)
+    for k, v in block_perm.items():
+        metrics[f"block_perm_p_{k}"] = v["p_value"]
     metrics.update({
+        "spatial_cv_auc": scv["auc"],
+        "top_decile_capture_weighted": validate.capture_at(fav_w, pts, 0.1),
         "loo_mean_percentile": float(loo.mean()),
         "success_auc_weighted": curve["auc"],
         "success_auc_ground_truth": truth_curve["auc"],
         "weight_stability_min_corr": stab["min"],
         "weight_stability_mean_corr": stab["mean"],
+        "uncertainty_mean_std": unc["mean_std"],
+        "uncertainty_mean_entropy": unc["mean_entropy"],
+        "uncertainty_stable_top_share": unc["stable_top_share"],
         "n_deposits": int(len(pts)),
     })
 

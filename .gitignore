@@ -8,3 +8,5 @@ dist/
 out/
 demo_out/
 .DS_Store
+examples_out/
+*.png
