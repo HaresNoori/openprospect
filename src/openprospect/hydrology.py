@@ -23,18 +23,27 @@ import numpy as np
 NEIGHBOURS = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
 
-def fill_depressions(dem):
-    """Priority-flood fill with epsilon (next float) increments."""
+def fill_depressions(dem, allow_nan=False):
+    """Priority-flood fill with epsilon (next float) increments.
+
+    By default the DEM must be finite. With ``allow_nan=True`` NaN cells are no-data:
+    they are never filled or used as spill levels, valid cells next to them are outlets
+    (like grid-edge cells), and they stay NaN in the result.
+    """
     dem = np.asarray(dem, dtype=float)
-    if not np.isfinite(dem).all():
-        raise ValueError("fill_depressions requires a finite DEM")
+    valid = np.isfinite(dem)
+    if not allow_nan and not valid.all():
+        raise ValueError("fill_depressions requires a finite DEM (or allow_nan=True)")
     nr, nc = dem.shape
     filled = dem.copy()
-    closed = np.zeros(dem.shape, dtype=bool)
+    closed = ~valid  # no-data cells are never visited
     heap = []
     for r in range(nr):
         for c in range(nc):
-            if r in (0, nr - 1) or c in (0, nc - 1):
+            if not valid[r, c]:
+                continue
+            on_edge = r in (0, nr - 1) or c in (0, nc - 1)
+            if on_edge or not valid[max(r - 1, 0):r + 2, max(c - 1, 0):c + 2].all():
                 closed[r, c] = True
                 heapq.heappush(heap, (dem[r, c], r * nc + c))
     while heap:
@@ -93,11 +102,19 @@ def flow_accumulation(receivers, shape):
     return acc.reshape(shape)
 
 
-def flow_accumulation_from_dem(dem, cellsize=1.0):
-    """Convenience: fill, route, accumulate. Returns (acc, receivers, filled)."""
-    filled = fill_depressions(dem)
+def flow_accumulation_from_dem(dem, cellsize=1.0, allow_nan=False):
+    """Convenience: fill, route, accumulate. Returns (acc, receivers, filled).
+
+    With ``allow_nan=True`` no-data cells stay NaN in ``filled`` and in ``acc``; water
+    leaves the grid at valid cells that border no-data. NaN comparisons are False, so
+    no cell is routed into a no-data cell.
+    """
+    filled = fill_depressions(dem, allow_nan=allow_nan)
     rec = d8_receivers(filled, cellsize)
-    return flow_accumulation(rec, filled.shape), rec, filled
+    acc = flow_accumulation(rec, filled.shape)
+    if allow_nan:
+        acc[~np.isfinite(filled)] = np.nan
+    return acc, rec, filled
 
 
 def stream_power_index(acc, slope):

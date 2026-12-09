@@ -10,3 +10,8 @@ demo_out/
 .DS_Store
 examples_out/
 *.png
+data/
+demo_data/
+demo_outputs/
+public_demo_out/
+*.tif
