@@ -2,7 +2,7 @@
 
 A small, dependency-light Python library and CLI for raster-based mineral prospectivity modelling: terrain and hydrology derivatives, evidence combination, and statistical validation, with an explicit evidence ledger and a self-validating run manifest.
 
-**Demonstrated on synthetic data only. No claim about any real deposit or region. Metrics on synthetic data show the code works, not that the method predicts mineralisation.**
+**The validation numbers and the main demo use synthetic data only. One optional example, `examples/public_data_demo.py`, runs the terrain and hydrology code on a real Copernicus GLO-30 DEM, but its geochemistry layer is SYNTHETIC and so is anything computed with it. No claim about any real deposit or region. Metrics on synthetic data show the code works, not that the method predicts mineralisation.**
 
 ## What it does
 
@@ -17,7 +17,7 @@ DEM + evidence layers -> terrain/hydrology -> normalise -> combine -> favourabil
 pip install -e .            # core: numpy only
 pip install -e .[plots]     # optional: matplotlib favourability PNG
 pip install -e .[geo]       # optional: rasterio GeoTIFF reader
-pip install -e .[test]      # pytest
+pip install -e .[test]      # pytest and rasterio (the public-data demo tests need it)
 ```
 
 Python 3.10 or later.
@@ -66,8 +66,9 @@ function of the same layers, so a high score is expected by construction.
 | `validate` | Permutation, block-permutation and toroidal-shift nulls, spatial block cross-validation, Benjamini-Hochberg FDR, leave-one-out weights of evidence, success-rate curve and AUC, top-decile capture, weight-perturbation stability |
 | `evidence` | Evidence-state ledger (verified / reported / assumed / unknown), reproducibility ladder R0-R4, report writer |
 | `manifest` | Run manifest (config hash, seed, version, layer sha256, metrics, ledger), written only if its own checks pass |
-| `exclusions` | Input-exclusion register checked before any layer is loaded (empty by default) |
-| `io` | Optional GeoTIFF reader behind the `rasterio` extra |
+| `exclusions` | Input-exclusion register. It checks only the entries you add; with none, no check runs |
+| `io` | Optional GeoTIFF reader behind the `rasterio` extra; reports how many cells were masked as nodata, NaN or infinite |
+| `fetch` | Download helper: hard byte cap enforced while streaming, temporary name then rename, cache keyed by URL |
 | `uncertainty` | Monte Carlo data and weight uncertainty: mean, standard deviation, top-decile membership probability and entropy |
 | `cli` | `openprospect demo` |
 
@@ -94,11 +95,27 @@ Implementation choices: edge cells are outlets; ties in steepest descent break b
 
 ## Public-data recipe
 
-OpenProspect bundles no data. To use real layers, install the `geo` extra and read GeoTIFFs with `openprospect.io.read_geotiff`, which checks the exclusion register first. Typical public inputs: mineral occurrence records from the USGS MRDS, a Copernicus GLO-30 or SRTM DEM, USGS geologic map units, and ASTER band ratios. Rasterise, reproject and co-register layers to one grid yourself. Check each dataset's licence and terms before use and redistribution; that is your responsibility.
+OpenProspect bundles no data. To use real layers, install the `geo` extra and read GeoTIFFs with `openprospect.io.read_geotiff`, which consults an `ExclusionRegister` only if you pass one (`register=...`); with none, nothing is checked. Typical public inputs: mineral occurrence records from the USGS MRDS, a Copernicus GLO-30 or SRTM DEM, USGS geologic map units, and ASTER band ratios. Rasterise, reproject and co-register layers to one grid yourself. Check each dataset's licence and terms before use and redistribution; that is your responsibility.
+
+## Public-data method demo (real DEM, SYNTHETIC geochemistry)
+
+```
+pip install -e .[geo,plots]
+python -B examples/public_data_demo.py        # one 1-degree GLO-30 tile, about 40 MB, 250 m cells
+```
+
+Peak memory is about 1.7 GB for one tile (GDAL reprojection of the whole 3600 x 3600 tile at once; not windowed). Run it as the only heavy job, and keep the data and output folders outside synced or virus-scanned paths.
+
+- **Real:** Copernicus DEM GLO-30 (a surface model, from the public AWS bucket), reprojected to the matching UTM zone, then slope, curvature, D8 flow accumulation, relative elevation above streams and a terrain index. No-data stays NaN and is never filled.
+- **SYNTHETIC:** the geochemistry layer is random points interpolated by inverse-distance weighting, and the demo reads no real geochemistry data and accepts no point table. The overlay score (terrain index plus that layer) is therefore SYNTHETIC. It appears in the console output, `summary.json` and `manifest.json`, all labelled SYNTHETIC, and in **no** figure.
+- The only figure, `terrain_layers.png`, shows DEM-derived layers and is titled as a method demonstration.
+- The default tile, `N40_00_W099_00`, is an arbitrary agricultural-plains tile chosen for convenience. Do not read any output as a statement about ore, grade or mineral potential of that ground.
+- Downloads stop at a hard 200 MB total (`--max-bytes`), counted from the bytes actually streamed. Only https URLs are fetched (also after redirects), and a SHA-256 is stored beside each cached tile and checked on every reuse. Data and outputs go to `data/` and `demo_outputs/`, which are git-ignored. Check the Copernicus terms before redistributing anything.
+- It runs no spatial cross-validation or null test: it uses no occurrence labels, so criteria 1 to 4 of `docs/REAL_DATA_PROTOCOL.md` do not apply to it.
 
 ## Limitations
 
-- Synthetic demonstration only; no validation against real mineralisation.
+- No validation against real mineralisation. The real-DEM example has no occurrence data; everything else is synthetic.
 - Grids are small and loops are pure Python/numpy; not tuned for large rasters.
 - D8 only; no multiple-flow-direction routing.
 - The success-rate AUC uses the same points that may have informed the model. The block-permutation null and spatial cross-validation reduce, but do not remove, optimism from spatial autocorrelation; results depend on block size and fold count (see `docs/VALIDATION.md`).

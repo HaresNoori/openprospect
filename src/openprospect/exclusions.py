@@ -1,6 +1,9 @@
-"""Input-exclusion register: a quarantine list checked before any layer loads.
+"""Input-exclusion register: a quarantine list of source names or paths.
 
-Empty by default. Entries are case-insensitive substrings matched against the
+Empty by default. It checks only the entries you add, and only where a caller passes it to
+``check``; nothing consults it implicitly.
+
+Entries are case-insensitive substrings matched against the
 source name or path; a match raises ExclusionError.
 """
 

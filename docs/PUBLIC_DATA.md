@@ -18,7 +18,8 @@ sediment-hosted Zn-Pb mineral systems across Canada, the United States and Austr
 The release is published on a hexagonal (H3) grid, not on rasters. To use it, rasterise the
 evidence columns you want, and the known-occurrence labels, onto a regular grid in a projected
 CRS. Save each layer as a GeoTIFF. Then read the layers with `openprospect.io.read_geotiff`,
-which needs the `geo` extra and checks the exclusion register before loading.
+which needs the `geo` extra. It consults an `ExclusionRegister` only if you pass one
+(`register=...`); with none, no exclusion check is run.
 
 ## Other open sources
 

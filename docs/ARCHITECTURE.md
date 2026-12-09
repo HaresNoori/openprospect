@@ -16,14 +16,15 @@ optional extras and are imported lazily.
 | `validate` | Permutation, block-permutation and shift nulls, spatial folds and CV, weights of evidence, leave-one-out, success-rate curve, capture, BH FDR, weight stability |
 | `evidence` | Evidence-state ledger, reproducibility ladder, report writer |
 | `manifest` | Self-validating run manifest (hashes, seed, metrics, ledger) |
-| `exclusions` | Input-exclusion register, checked before any layer loads |
+| `exclusions` | Input-exclusion register; checks only the entries you add, and only where one is passed |
+| `fetch` | Capped, https-only, hash-checked download cache used by the public-data demo |
 | `io` | Optional GeoTIFF reader (`rasterio` extra) |
 | `cli` | `openprospect demo` and `run_demo`, which wires everything together |
 
 ## Data flow
 
 ```
- synthetic.generate(seed)                      (or io.read_geotiff, checked by exclusions)
+ synthetic.generate(seed)                      (or io.read_geotiff; an exclusion register is consulted only if passed)
    |  dem, structure, geochem, truth, deposits
    v
  hydrology: fill -> D8 -> accumulation -> stream mask

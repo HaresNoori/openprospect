@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "openprospect"
 version = "0.1.0"
-description = "Small raster-based mineral prospectivity modelling toolkit, demonstrated on synthetic data only"
+description = "Small raster-based mineral prospectivity modelling toolkit: synthetic benchmarks, plus a terrain and hydrology demo on a real Copernicus DEM with a SYNTHETIC geochemistry layer"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -15,7 +15,7 @@ dependencies = ["numpy"]
 [project.optional-dependencies]
 plots = ["matplotlib"]
 geo = ["rasterio"]
-test = ["pytest"]
+test = ["pytest", "rasterio"]
 
 [project.scripts]
 openprospect = "openprospect.cli:main"
