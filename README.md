@@ -86,7 +86,7 @@ Implementation choices: edge cells are outlets; ties in steepest descent break b
 
 ## Documentation
 
-- [docs/METHOD.md](docs/METHOD.md): pipeline stages, formulas, assumptions, references.
+- [docs/METHOD.md](docs/METHOD.md): short overview.
 - [docs/VALIDATION.md](docs/VALIDATION.md): what each statistic means, why plain permutation is optimistic, how the block null and spatial CV help, limits.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): module map and data flow.
 - [docs/PUBLIC_DATA.md](docs/PUBLIC_DATA.md): running on openly licensed public layers (for example the Lawley et al. 2022 CC BY release).
